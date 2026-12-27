@@ -3,14 +3,15 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Windows.Security.Credentials;
 
 namespace QuickTranslator
 {
     public class AppSettings
     {
-        public string ActiveEngine { get; set; } = "Google";
-        public string FallbackEngine { get; set; } = "Bing";
+        public string ActiveEngine { get; set; } = "DoubleTake";
+        public string FallbackEngine { get; set; } = "None";
         public bool AutoFallback { get; set; } = true;
         public int SpeedWindowMs { get; set; } = 550;
         public string DefaultSourceLang { get; set; } = "auto";
@@ -42,22 +43,47 @@ namespace QuickTranslator
         public bool DisableInFullscreen { get; set; } = true;
         public List<string> ExcludedProcesses { get; set; } = new List<string>();
 
+        // Official DoubleTake Hybrid Cloud Engine
+        public string DeviceId { get; set; } = string.Empty;
+        public string CloudApiBaseUrl { get; set; } = "https://h-beyond.com/doubletake-api";
+        public string CloudMode { get; set; } = "fast"; // "fast" | "hybrid" | "llm"
+        public string CloudRegion { get; set; } = "auto"; // "auto" | "cn" | "global"
+
+        // Custom OpenAI-Compatible LLM (BYOK)
+        public string CustomLlmBaseUrl { get; set; } = "https://api.openai.com/v1";
+        public string CustomLlmModel { get; set; } = "gpt-4o-mini";
+
         // DeepL
         public bool DeepLIsPro { get; set; } = false;
 
-        // In-memory key caching (hydrated from PasswordVault)
-        public string DeepLApiKey { get; set; } = string.Empty;
-        public string BaiduAppId { get; set; } = string.Empty;
-        public string BaiduSecretKey { get; set; } = string.Empty;
-        public string PapagoClientId { get; set; } = string.Empty;
-        public string PapagoClientSecret { get; set; } = string.Empty;
-        public string YandexApiKey { get; set; } = string.Empty;
-        public string YoudaoAppKey { get; set; } = string.Empty;
-        public string YoudaoAppSecret { get; set; } = string.Empty;
+        // In-memory secret caching (hydrated from Windows PasswordVault; never persisted to settings.json)
+        [JsonIgnore] public string CloudLicenseKey { get; set; } = string.Empty;
+        [JsonIgnore] public string CustomLlmApiKey { get; set; } = string.Empty;
+        [JsonIgnore] public string DeepLApiKey { get; set; } = string.Empty;
+        [JsonIgnore] public string BaiduAppId { get; set; } = string.Empty;
+        [JsonIgnore] public string BaiduSecretKey { get; set; } = string.Empty;
+        [JsonIgnore] public string PapagoClientId { get; set; } = string.Empty;
+        [JsonIgnore] public string PapagoClientSecret { get; set; } = string.Empty;
+        [JsonIgnore] public string YandexApiKey { get; set; } = string.Empty;
+        [JsonIgnore] public string YoudaoAppKey { get; set; } = string.Empty;
+        [JsonIgnore] public string YoudaoAppSecret { get; set; } = string.Empty;
     }
 
     public static class SettingsManager
     {
+        public const string DefaultCloudApiBaseUrl = "https://h-beyond.com/doubletake-api";
+
+        public static readonly string[] ValidEngines = new[]
+        {
+            "DoubleTake",
+            "CustomLLM",
+            "DeepL",
+            "Baidu",
+            "Papago",
+            "Yandex",
+            "Youdao"
+        };
+
         private static readonly string ConfigFolder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".doubletake");
         private static readonly string ConfigPath = Path.Combine(ConfigFolder, "settings.json");
@@ -95,7 +121,6 @@ namespace QuickTranslator
             list.RemoveAll(x => x.Equals(langCode, StringComparison.OrdinalIgnoreCase));
             list.Insert(0, langCode);
 
-            // Ensure all known languages exist in list
             foreach (var item in LanguageCatalog)
             {
                 if (!list.Contains(item.Code, StringComparer.OrdinalIgnoreCase))
@@ -108,6 +133,7 @@ namespace QuickTranslator
 
         public static void LoadSettings()
         {
+            bool migrated = false;
             try
             {
                 if (File.Exists(ConfigPath))
@@ -118,15 +144,65 @@ namespace QuickTranslator
                 else
                 {
                     _current = new AppSettings();
+                    migrated = true;
                 }
 
-                // Ensure recent languages list is initialized
+                // Migrate legacy removed unofficial engines (Google / Bing) cleanly
+                if (string.IsNullOrWhiteSpace(_current.ActiveEngine) ||
+                    !ValidEngines.Contains(_current.ActiveEngine, StringComparer.OrdinalIgnoreCase))
+                {
+                    _current.ActiveEngine = "DoubleTake";
+                    migrated = true;
+                }
+
+                if (string.IsNullOrWhiteSpace(_current.FallbackEngine) ||
+                    (_current.FallbackEngine != "None" &&
+                     !ValidEngines.Contains(_current.FallbackEngine, StringComparer.OrdinalIgnoreCase)))
+                {
+                    _current.FallbackEngine = "None";
+                    migrated = true;
+                }
+
+                if (string.IsNullOrWhiteSpace(_current.DeviceId))
+                {
+                    _current.DeviceId = $"dt-win-{Guid.NewGuid():N}";
+                    migrated = true;
+                }
+
+                if (string.IsNullOrWhiteSpace(_current.CloudApiBaseUrl))
+                {
+                    _current.CloudApiBaseUrl = DefaultCloudApiBaseUrl;
+                    migrated = true;
+                }
+
+                if (string.IsNullOrWhiteSpace(_current.CloudMode) ||
+                    (_current.CloudMode != "fast" && _current.CloudMode != "hybrid" && _current.CloudMode != "llm"))
+                {
+                    _current.CloudMode = "fast";
+                    migrated = true;
+                }
+
+                if (string.IsNullOrWhiteSpace(_current.CloudRegion) ||
+                    (_current.CloudRegion != "auto" && _current.CloudRegion != "cn" && _current.CloudRegion != "global"))
+                {
+                    _current.CloudRegion = "auto";
+                    migrated = true;
+                }
+
+                if (string.IsNullOrWhiteSpace(_current.CustomLlmBaseUrl))
+                    _current.CustomLlmBaseUrl = "https://api.openai.com/v1";
+
+                if (string.IsNullOrWhiteSpace(_current.CustomLlmModel))
+                    _current.CustomLlmModel = "gpt-4o-mini";
+
                 if (_current.RecentLanguages == null || _current.RecentLanguages.Count == 0)
                 {
                     _current.RecentLanguages = LanguageCatalog.Select(x => x.Code).ToList();
                 }
 
-                // Load secrets from PasswordVault
+                // Load secrets from Windows PasswordVault
+                LoadVaultSecret("DoubleTake_LicenseKey", v => _current.CloudLicenseKey = v);
+                LoadVaultSecret("CustomLLM_ApiKey", v => _current.CustomLlmApiKey = v);
                 LoadVaultSecret("DeepL_ApiKey", v => _current.DeepLApiKey = v);
                 LoadVaultSecret("Baidu_AppId", v => _current.BaiduAppId = v);
                 LoadVaultSecret("Baidu_SecretKey", v => _current.BaiduSecretKey = v);
@@ -135,10 +211,18 @@ namespace QuickTranslator
                 LoadVaultSecret("Yandex_ApiKey", v => _current.YandexApiKey = v);
                 LoadVaultSecret("Youdao_AppKey", v => _current.YoudaoAppKey = v);
                 LoadVaultSecret("Youdao_AppSecret", v => _current.YoudaoAppSecret = v);
+
+                if (migrated)
+                {
+                    SaveSettings();
+                }
             }
             catch
             {
-                _current = new AppSettings();
+                _current = new AppSettings
+                {
+                    DeviceId = $"dt-win-{Guid.NewGuid():N}"
+                };
             }
         }
 
@@ -166,13 +250,21 @@ namespace QuickTranslator
                     SaveHistoryAcrossSessions = _current.SaveHistoryAcrossSessions,
                     DisableInFullscreen = _current.DisableInFullscreen,
                     ExcludedProcesses = _current.ExcludedProcesses ?? new List<string>(),
+                    DeviceId = _current.DeviceId,
+                    CloudApiBaseUrl = _current.CloudApiBaseUrl,
+                    CloudMode = _current.CloudMode,
+                    CloudRegion = _current.CloudRegion,
+                    CustomLlmBaseUrl = _current.CustomLlmBaseUrl,
+                    CustomLlmModel = _current.CustomLlmModel,
                     DeepLIsPro = _current.DeepLIsPro
                 };
 
                 string json = JsonSerializer.Serialize(clone, new JsonSerializerOptions { WriteIndented = true });
                 File.WriteAllText(ConfigPath, json);
 
-                // Save secrets into PasswordVault
+                // Save secrets into Windows PasswordVault
+                SaveVaultSecret("DoubleTake_LicenseKey", _current.CloudLicenseKey);
+                SaveVaultSecret("CustomLLM_ApiKey", _current.CustomLlmApiKey);
                 SaveVaultSecret("DeepL_ApiKey", _current.DeepLApiKey);
                 SaveVaultSecret("Baidu_AppId", _current.BaiduAppId);
                 SaveVaultSecret("Baidu_SecretKey", _current.BaiduSecretKey);

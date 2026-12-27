@@ -172,7 +172,7 @@
                                 <Grid Grid.Row="1" Margin="0,8,0,0">
                                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Left">
                                         <Border Background="#1A38BDF8" CornerRadius="4" Padding="6,2">
-                                            <TextBlock x:Name="ActiveEngineTag" Text="Google Engine" FontSize="11" Foreground="#38BDF8" />
+                                            <TextBlock x:Name="ActiveEngineTag" Text="DoubleTake Engine" FontSize="11" Foreground="#38BDF8" />
                                         </Border>
                                         <ProgressRing x:Name="LoadingRing" Width="16" Height="16" IsActive="False" Visibility="Collapsed" />
                                     </StackPanel>
@@ -402,13 +402,13 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="Active Primary Engine" FontSize="13" VerticalAlignment="Center" Margin="0,0,16,0" />
                                     <ComboBox Grid.Column="1" x:Name="EngineSelectorCombo" HorizontalAlignment="Stretch" SelectionChanged="EngineSelectorCombo_SelectionChanged">
-                                        <ComboBoxItem Content="Google Translate (Free &amp; Built-in · Global #1)" Tag="Google" />
-                                        <ComboBoxItem Content="Bing / Edge Translator (Free &amp; Built-in · Microsoft)" Tag="Bing" />
+                                        <ComboBoxItem Content="DoubleTake Cloud (Hybrid MT + AI · Free Daily Tier / 1-Year Pass)" Tag="DoubleTake" />
+                                        <ComboBoxItem Content="Custom LLM (OpenAI-Compatible BYOK · OpenAI / Qwen / DeepSeek / Ollama)" Tag="CustomLLM" />
                                         <ComboBoxItem Content="DeepL API (Global · High Nuance / EU / JP)" Tag="DeepL" />
-                                        <ComboBoxItem Content="Baidu Fanyi / 百度翻译 (China #1 · AppID + Key)" Tag="Baidu" />
-                                        <ComboBoxItem Content="Naver Papago / 파파고 (South Korea #1 · ClientID + Secret)" Tag="Papago" />
-                                        <ComboBoxItem Content="Yandex Translate (Russia &amp; CIS #1 · API Key)" Tag="Yandex" />
-                                        <ComboBoxItem Content="Youdao Translate / 网易有道 (China #2 · AppKey + Secret)" Tag="Youdao" />
+                                        <ComboBoxItem Content="Baidu Fanyi / 百度翻译 (China · AppID + Key)" Tag="Baidu" />
+                                        <ComboBoxItem Content="Naver Papago / 파파고 (South Korea · ClientID + Secret)" Tag="Papago" />
+                                        <ComboBoxItem Content="Yandex Translate (Russia &amp; CIS · API Key)" Tag="Yandex" />
+                                        <ComboBoxItem Content="Youdao Translate / 网易有道 (China · AppKey + Secret)" Tag="Youdao" />
                                     </ComboBox>
                                 </Grid>
 
@@ -418,16 +418,84 @@
                                         BorderThickness="1" CornerRadius="6" Padding="16">
                                     <StackPanel Spacing="14">
 
-                                        <!-- Panel: Google -->
-                                        <StackPanel x:Name="GoogleConfigPanel" Visibility="Visible" Spacing="6">
-                                            <TextBlock Text="Google Translate (Built-in)" FontWeight="SemiBold" FontSize="13" Foreground="#38BDF8" />
-                                            <TextBlock Text="✓ Ready to use out of the box. Powered by Google neural translation network. No API key needed." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                        <!-- Panel: DoubleTake Cloud (Official Hybrid Engine) -->
+                                        <StackPanel x:Name="DoubleTakeConfigPanel" Visibility="Visible" Spacing="12">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="DoubleTake Hybrid Cloud (Zero-Retention)" FontWeight="SemiBold" FontSize="13" Foreground="#38BDF8" />
+                                                <TextBlock Grid.Column="1" x:Name="CloudQuotaStatusText" Text="Free Tier · 10/day" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <TextBlock Text="Instant commercial MT + optional AI refinement for slogans and long sentences. Clipboard text is never stored or logged on our servers." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Spacing="4">
+                                                    <TextBlock Text="Translation Mode" FontSize="12" />
+                                                    <ComboBox x:Name="CloudModeCombo" HorizontalAlignment="Stretch" SelectionChanged="CloudModeCombo_SelectionChanged">
+                                                        <ComboBoxItem Content="Fast MT + Manual ✨ Refine (Recommended)" Tag="fast" />
+                                                        <ComboBoxItem Content="Hybrid Auto-Refine (MT + AI on 2+ words)" Tag="hybrid" />
+                                                        <ComboBoxItem Content="Direct LLM (High Nuance)" Tag="llm" />
+                                                    </ComboBox>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Spacing="4">
+                                                    <TextBlock Text="Routing Region" FontSize="12" />
+                                                    <ComboBox x:Name="CloudRegionCombo" HorizontalAlignment="Stretch" SelectionChanged="CloudRegionCombo_SelectionChanged">
+                                                        <ComboBoxItem Content="Auto (Server Default)" Tag="auto" />
+                                                        <ComboBoxItem Content="China (Youdao + Qwen)" Tag="cn" />
+                                                        <ComboBoxItem Content="Global (Google Cloud + Gemini)" Tag="global" />
+                                                    </ComboBox>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Text="1-Year Pass License Key (Optional · Unlocks 5,000/mo)" FontSize="12" />
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBox Grid.Column="0" x:Name="CloudLicenseKeyInput" PlaceholderText="DT-XXXX-XXXX-XXXX" TextChanged="OnKeyInputChanged" />
+                                                    <Button Grid.Column="1" x:Name="ActivateLicenseButton" Content="Activate Pass" Click="ActivateLicenseButton_Click" Margin="8,0,0,0" />
+                                                </Grid>
+                                                <TextBlock x:Name="LicenseActivationStatusText" Text="No sign-up needed. Free daily tier works out of the box." FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                            </StackPanel>
+
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Text="Engine Endpoint URL (Advanced / Self-Hosted)" FontSize="12" />
+                                                <TextBox x:Name="CloudApiBaseUrlInput" PlaceholderText="https://h-beyond.com/doubletake-api" TextChanged="OnKeyInputChanged" />
+                                            </StackPanel>
                                         </StackPanel>
 
-                                        <!-- Panel: Bing -->
-                                        <StackPanel x:Name="BingConfigPanel" Visibility="Collapsed" Spacing="6">
-                                            <TextBlock Text="Bing / Edge Translator (Built-in)" FontWeight="SemiBold" FontSize="13" Foreground="#38BDF8" />
-                                            <TextBlock Text="✓ Ready to use out of the box. Powered by Microsoft Edge neural translation engine. Fast and reliable." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                        <!-- Panel: Custom OpenAI-Compatible LLM (BYOK) -->
+                                        <StackPanel x:Name="CustomLlmConfigPanel" Visibility="Collapsed" Spacing="12">
+                                            <TextBlock Text="Custom OpenAI-Compatible LLM (Direct BYOK)" FontWeight="SemiBold" FontSize="13" Foreground="#38BDF8" />
+                                            <TextBlock Text="Connects directly from your PC to OpenAI, Alibaba Qwen, DeepSeek, Gemini OpenAI-compat, OpenRouter, or local Ollama." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="2*" />
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Spacing="4">
+                                                    <TextBlock Text="Base URL" FontSize="12" />
+                                                    <TextBox x:Name="CustomLlmBaseUrlInput" PlaceholderText="https://api.openai.com/v1" TextChanged="OnKeyInputChanged" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Spacing="4">
+                                                    <TextBlock Text="Model ID" FontSize="12" />
+                                                    <TextBox x:Name="CustomLlmModelInput" PlaceholderText="gpt-4o-mini / qwen-plus" TextChanged="OnKeyInputChanged" />
+                                                </StackPanel>
+                                            </Grid>
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Text="API Key (Optional for local Ollama · Auto-saved to Vault)" FontSize="12" />
+                                                <PasswordBox x:Name="CustomLlmApiKeyInput" PlaceholderText="sk-..." PasswordChanged="OnKeyInputChanged" />
+                                            </StackPanel>
                                         </StackPanel>
 
                                         <!-- Panel: DeepL -->
@@ -578,7 +646,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Spacing="2">
                                         <TextBlock Text="Smart Auto-Fallback on Rate Limit / Error" FontSize="13" />
-                                        <TextBlock Text="If primary API fails (e.g. quota limit 429), silently fallback to Google or Bing" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Text="If primary API fails (e.g. quota limit 429), silently fallback to your configured secondary engine" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                     <ToggleSwitch x:Name="AutoFallbackToggle" Grid.Column="1" IsOn="True" Toggled="AutoFallbackToggle_Toggled" Margin="12,0,0,0" />
                                 </Grid>

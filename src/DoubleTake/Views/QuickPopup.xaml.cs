@@ -22,7 +22,11 @@ namespace QuickTranslator
         private bool _isVisible = false;
         private CancellationTokenSource _cts;
         private string _lastSourceText = string.Empty;
+        private string _literalDraft = string.Empty;
+        private string _refinedText = string.Empty;
+        private bool _showingRefined = false;
         private bool _isTranslating = false;
+        private bool _isRefining = false;
         private POINT _anchorPoint;
         private bool _hasAnchor = false;
         private DateTime _lastShownTime = DateTime.MinValue;
@@ -361,18 +365,23 @@ namespace QuickTranslator
             if (string.IsNullOrWhiteSpace(_lastSourceText) || _isTranslating || !_isVisible) return;
 
             _isTranslating = true;
+            _isRefining = false;
+            _literalDraft = string.Empty;
+            _refinedText = string.Empty;
+            _showingRefined = false;
+            RefineButton.Visibility = Visibility.Collapsed;
             LoadingRing.IsActive = true;
             LoadingRing.Visibility = Visibility.Visible;
             StatusDot.Fill = new SolidColorBrush(Color.FromArgb(0xFF, 0x38, 0xBD, 0xF8));
 
             string targetLang = (TargetLangCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? SettingsManager.Current.DefaultTargetLang ?? "zh-CN";
             string engine = (EngineQuickCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? SettingsManager.Current.ActiveEngine;
-            TranslateStatusText.Text = $"{engine} Engine · Translating…";
+            TranslateStatusText.Text = $"{engine} · Translating…";
 
             var sw = Stopwatch.StartNew();
             try
             {
-                string result = await _translator.TranslateAsync(_lastSourceText, targetLang, null, engine, ct);
+                var res = await _translator.TranslateDetailedAsync(_lastSourceText, targetLang, null, engine, ct);
                 sw.Stop();
 
                 if (ct.IsCancellationRequested || !_isVisible)
@@ -381,11 +390,33 @@ namespace QuickTranslator
                     return;
                 }
 
-                TranslatedTextBlock.Text = result ?? "No translation available.";
-                string status = TranslateStatusText.Text;
-                TranslateStatusText.Text = status.Contains("fallback", StringComparison.OrdinalIgnoreCase)
-                    ? $"{status} · {sw.ElapsedMilliseconds}ms"
-                    : $"{engine} Engine · {sw.ElapsedMilliseconds}ms";
+                if (!res.Success)
+                {
+                    TranslatedTextBlock.Text = $"Error: {res.ErrorMessage ?? "Translation failed."}";
+                    TranslateStatusText.Text = $"{engine} · Error";
+                    StatusDot.Fill = new SolidColorBrush(Color.FromArgb(0xFF, 0xEF, 0x44, 0x44));
+                    return;
+                }
+
+                TranslatedTextBlock.Text = res.TranslatedText ?? "No translation available.";
+
+                if (res.Refined)
+                {
+                    _refinedText = res.TranslatedText;
+                    _literalDraft = res.MtDraft ?? string.Empty;
+                    _showingRefined = true;
+                }
+                else
+                {
+                    _literalDraft = res.TranslatedText;
+                    _refinedText = string.Empty;
+                    _showingRefined = false;
+                }
+
+                UpdateRefineButtonVisuals(engine);
+
+                string status = res.Refined ? $"{res.EngineUsed} · AI Refined" : $"{res.EngineUsed}";
+                TranslateStatusText.Text = $"{status} · {sw.ElapsedMilliseconds}ms";
                 StatusDot.Fill = new SolidColorBrush(Color.FromArgb(0xFF, 0x4A, 0xDE, 0x80));
             }
             catch (OperationCanceledException)
@@ -577,12 +608,117 @@ namespace QuickTranslator
 
         private void CloseButton_Click(object sender, RoutedEventArgs e) => HidePopup();
 
+        private void UpdateRefineButtonVisuals(string engine)
+        {
+            bool hasBoth = !string.IsNullOrWhiteSpace(_literalDraft) && !string.IsNullOrWhiteSpace(_refinedText);
+            if (hasBoth)
+            {
+                RefineButton.Visibility = Visibility.Visible;
+                RefineButton.IsEnabled = true;
+                RefineIcon.Glyph = _showingRefined ? "\uE8AB" : "\uE734";
+                RefineButtonText.Text = _showingRefined ? "Literal" : "Refined";
+                return;
+            }
+
+            // Show "Refine" action when we have an unrefined draft (Cloud or any MT engine can refine via DoubleTake Cloud / CustomLLM)
+            bool canRefine = !string.IsNullOrWhiteSpace(_literalDraft) && !_showingRefined;
+            RefineButton.Visibility = canRefine ? Visibility.Visible : Visibility.Collapsed;
+            RefineButton.IsEnabled = canRefine;
+            RefineIcon.Glyph = "\uE734";
+            RefineButtonText.Text = "Refine";
+        }
+
+        private async void RefineButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_isVisible || _isTranslating || _isRefining) return;
+
+            string engine = (EngineQuickCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? SettingsManager.Current.ActiveEngine;
+
+            // If already refined, toggle cleanly between Refined and Literal with zero extra API calls
+            if (!string.IsNullOrWhiteSpace(_literalDraft) && !string.IsNullOrWhiteSpace(_refinedText))
+            {
+                _showingRefined = !_showingRefined;
+                TranslatedTextBlock.Text = _showingRefined ? _refinedText : _literalDraft;
+                TranslateStatusText.Text = _showingRefined ? "AI Refined" : "Literal Draft";
+                UpdateRefineButtonVisuals(engine);
+                ApplyElasticSizingAndPosition();
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(_lastSourceText) || string.IsNullOrWhiteSpace(_literalDraft)) return;
+
+            _isRefining = true;
+            RefineButton.IsEnabled = false;
+            RefineButtonText.Text = "Refining…";
+            LoadingRing.IsActive = true;
+            LoadingRing.Visibility = Visibility.Visible;
+            StatusDot.Fill = new SolidColorBrush(Color.FromArgb(0xFF, 0xA8, 0x55, 0xF7));
+            TranslateStatusText.Text = "Refining with AI…";
+
+            try
+            {
+                string targetLang = (TargetLangCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "zh-CN";
+                string style = (_lastSourceText.Length <= 80 && !_lastSourceText.Contains('\n')) ? "slogan" : "natural";
+                var ct = _cts?.Token ?? CancellationToken.None;
+
+                var res = await _translator.RefineAsync(_lastSourceText, _literalDraft, targetLang, "auto", engine, style, ct);
+                if (ct.IsCancellationRequested || !_isVisible) return;
+
+                if (res.Success && !string.IsNullOrWhiteSpace(res.TranslatedText))
+                {
+                    _refinedText = res.TranslatedText;
+                    _showingRefined = true;
+                    TranslatedTextBlock.Text = _refinedText;
+                    TranslateStatusText.Text = $"AI Refined · {res.LatencyMs}ms";
+                    StatusDot.Fill = new SolidColorBrush(Color.FromArgb(0xFF, 0x4A, 0xDE, 0x80));
+                }
+                else
+                {
+                    TranslateStatusText.Text = $"Refine failed: {res.ErrorMessage}";
+                    StatusDot.Fill = new SolidColorBrush(Color.FromArgb(0xFF, 0xF5, 0x9E, 0x0B));
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                if (_isVisible)
+                {
+                    TranslateStatusText.Text = $"Refine error: {ex.Message}";
+                    StatusDot.Fill = new SolidColorBrush(Color.FromArgb(0xFF, 0xEF, 0x44, 0x44));
+                }
+            }
+            finally
+            {
+                _isRefining = false;
+                LoadingRing.IsActive = false;
+                LoadingRing.Visibility = Visibility.Collapsed;
+                if (_isVisible)
+                {
+                    UpdateRefineButtonVisuals(engine);
+                    ApplyElasticSizingAndPosition();
+                }
+            }
+        }
+
         private void PopupRootCard_KeyDown(object sender, KeyRoutedEventArgs e)
         {
             if (e.Key == Windows.System.VirtualKey.Escape)
             {
                 HidePopup();
                 e.Handled = true;
+            }
+            else if (e.Key == Windows.System.VirtualKey.R && RefineButton.Visibility == Visibility.Visible && RefineButton.IsEnabled)
+            {
+                var ctrlState = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control);
+                bool isCtrlDown = (ctrlState & Windows.UI.Core.CoreVirtualKeyStates.Down) == Windows.UI.Core.CoreVirtualKeyStates.Down;
+                if (!isCtrlDown)
+                {
+                    RefineButton_Click(this, null);
+                    e.Handled = true;
+                }
             }
         }
 

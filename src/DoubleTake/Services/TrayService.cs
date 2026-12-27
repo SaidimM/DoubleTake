@@ -194,7 +194,7 @@ namespace QuickTranslator
             AppendMenu(hMenu, MF_SEPARATOR, 0, string.Empty);
 
             // Engine Submenu
-            string[] engines = { "Google", "Bing", "DeepL", "Baidu", "Papago", "Yandex", "Youdao" };
+            string[] engines = SettingsManager.ValidEngines;
             for (uint i = 0; i < engines.Length; i++)
             {
                 uint flags = (config.ActiveEngine == engines[i] ? MF_CHECKED : MF_UNCHECKED) | MF_STRING;
@@ -233,7 +233,7 @@ namespace QuickTranslator
                     SettingsManager.SaveSettings();
                     break;
                 case >= 10 and < 20:
-                    string[] engines = { "Google", "Bing", "DeepL", "Baidu", "Papago", "Yandex", "Youdao" };
+                    string[] engines = SettingsManager.ValidEngines;
                     int idx = (int)(cmd - 10);
                     if (idx >= 0 && idx < engines.Length)
                     {

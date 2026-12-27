@@ -13,7 +13,7 @@
   No browser tabs. No window switching. No heavyweight bloat.
 </p>
 
-[**Download Installer (.exe)**](https://github.com/SaidimM/DoubleTake/releases/tag/v1.0.2) • [**Key Features**](#-key-features) • [**Quick Start**](#-quick-start--installation) • [**Supported Engines**](#-7-global-translation-engines)
+[**Download Installer (.exe)**](https://github.com/SaidimM/DoubleTake/releases/tag/v1.0.2) • [**Key Features**](#-key-features) • [**Quick Start**](#-quick-start--installation) • [**Supported Engines**](#-2--official-hybrid-cloud--6-byok-engines)
 
 <br><br>
 
@@ -44,25 +44,26 @@ Most translation tools force you to break your workflow: copy text, alt-tab to a
 * Appears immediately beside your cursor without stealing desktop prominence.
 * **Auto-Language Detection:** Intelligently recognizes source languages and chooses the most appropriate target language.
 * **One-Click Actions:**
+  * ✨ **AI Refine (`R`):** Refine stiff literal translations, slogans, or long sentences with an LLM, and toggle cleanly between **Refined** and **Literal** drafts.
   * 📋 **Copy Translation:** Instant copy with subtle visual confirmation.
   * 🔄 **Replace Selection:** Directly replaces the highlighted text in your active editor with the translated text.
   * 📌 **Pin Window:** Keeps the popup floating for persistent reference.
   * ↗️ **Open in Workspace:** Expands into the full dual-pane translation workspace with a single click.
 
-### 2. 🌐 7 Global Translation Engines
-Switch effortlessly between industry-leading global and regional engines:
+### 2. 🌐 Official Hybrid Cloud + 6 BYOK Engines
+Use the zero-config **DoubleTake Hybrid Cloud** (official commercial APIs with a daily free tier & 1-Year Pass) or bring your own API keys directly client-to-provider:
 
 | Engine | Coverage / Strengths | Authentication |
 | :--- | :--- | :--- |
-| **Google Translate** | Global #1 · 130+ languages · High speed | **Free & Built-in** (No setup) |
-| **Bing / Edge Translator** | Microsoft Bing / Edge web translator | **Free & Built-in** (No setup) |
+| **DoubleTake Cloud (Hybrid)** | Instant commercial MT + on-demand AI Refine (`R`) for slogans & long sentences (zero-retention proxy) | **Free Daily Tier (10/day)** or **1-Year Pass License Key** |
+| **Custom LLM (OpenAI-Compat)** | Direct BYOK to OpenAI, Alibaba Qwen, DeepSeek, Gemini compat, OpenRouter, or local Ollama | Base URL + Model + Optional API Key |
 | **DeepL API** | Nuanced European & Japanese phrasing | DeepL API Key (Free & Pro tier) |
-| **Baidu Fanyi (百度翻译)** | China #1 leading linguistic engine | App ID + Secret Key |
-| **Naver Papago (파파고)** | South Korea #1 conversational model | Client ID + Client Secret |
-| **Yandex Translate** | High accuracy for Russian & CIS languages | API Key |
-| **Youdao Translate (网易有道)** | Specialized technical & academic lexicon | App Key + App Secret |
+| **Baidu Fanyi (百度翻译)** | Chinese commercial translation API | App ID + Secret Key |
+| **Naver Papago (파파고)** | South Korea conversational model | Client ID + Client Secret |
+| **Yandex Translate** | Russian & CIS languages | API Key |
+| **Youdao Translate (网易有道)** | Technical & academic lexicon | App Key + App Secret |
 
-> **Note:** DoubleTake is a free, open-source personal/research utility. The built-in Google and Bing engines use best-effort public web endpoints that may be rate-limited or change upstream; for heavy daily or production reliability, configure your own API key (BYOK) in **Settings**.
+> **Note:** DoubleTake is open-core: the desktop client is MIT-licensed and supports direct BYOK with your own API keys, while Official DoubleTake Cloud connects to our zero-retention commercial Hybrid Engine (free daily tier or 1-Year Pass).
 
 ### 3. 🔐 Hardware-Encrypted Credential Vault
 All user API keys and secrets are encrypted directly into the native Windows `PasswordVault` (Windows Credential Manager). Credentials never touch plain text config files or external servers.
@@ -89,6 +90,7 @@ All user API keys and secrets are encrypted directly into the native Windows `Pa
 | Action | Shortcut / Gesture |
 | :--- | :--- |
 | **Translate Highlighted Text** | Double-tap <kbd>Ctrl</kbd> |
+| **AI Refine / Toggle Literal** | <kbd>R</kbd> (while popup is open) or click **Refine** |
 | **Dismiss Popup** | <kbd>Esc</kbd> or click outside (unless pinned) |
 | **Instant Copy Translation** | <kbd>Ctrl</kbd> + <kbd>C</kbd> or click **Copy** button |
 | **Translate in Full Workspace** | <kbd>Enter</kbd> (in Workspace) |
@@ -117,9 +119,9 @@ All user API keys and secrets are encrypted directly into the native Windows `Pa
 
 ## 🔒 Privacy & Data Ethics
 
-* **100% Client-Side:** DoubleTake has no tracking, no analytics, and no telemetry.
-* **Direct Network Calls:** Translation requests travel directly from your machine to the configured translation provider (Google, Microsoft, DeepL, etc.) over HTTPS.
-* **Zero Cloud Storage:** Your translation history and settings are stored strictly on your local disk at `%USERPROFILE%\.doubletake\`.
+* **Open-Core & Auditable:** BYOK engines call your configured provider directly from your PC. Your API keys and License Key are encrypted inside the native Windows `PasswordVault`.
+* **Zero-Retention Hybrid Cloud:** When using DoubleTake Cloud, text is forwarded over HTTPS to official commercial APIs and never logged or persisted on our servers.
+* **Local History:** Your translation history and settings are stored strictly on your local disk at `%USERPROFILE%\.doubletake\`. See [PRIVACY.md](PRIVACY.md) for full details.
 
 ---
 

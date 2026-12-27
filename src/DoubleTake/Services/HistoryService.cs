@@ -18,7 +18,7 @@ namespace QuickTranslator
         public string TranslatedText { get; set; }
         public string SourceLang { get; set; } = "auto";
         public string TargetLang { get; set; } = "zh-CN";
-        public string Engine { get; set; } = "Google";
+        public string Engine { get; set; } = "DoubleTake";
         public DateTime Timestamp { get; set; } = DateTime.Now;
 
         public string FormattedTime => Timestamp.ToString("MMM dd, HH:mm");

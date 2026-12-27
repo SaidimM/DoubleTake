@@ -116,6 +116,19 @@ namespace QuickTranslator
                     break;
                 }
             }
+            ActiveEngineTag.Text = $"{config.ActiveEngine} Engine";
+
+            // Hydrate DoubleTake Cloud & Custom LLM Inputs
+            SelectComboByTag(CloudModeCombo, config.CloudMode ?? "fast");
+            SelectComboByTag(CloudRegionCombo, config.CloudRegion ?? "auto");
+            CloudLicenseKeyInput.Text = config.CloudLicenseKey ?? string.Empty;
+            CloudApiBaseUrlInput.Text = string.IsNullOrWhiteSpace(config.CloudApiBaseUrl)
+                ? SettingsManager.DefaultCloudApiBaseUrl
+                : config.CloudApiBaseUrl;
+
+            CustomLlmBaseUrlInput.Text = config.CustomLlmBaseUrl ?? "https://api.openai.com/v1";
+            CustomLlmModelInput.Text = config.CustomLlmModel ?? "gpt-4o-mini";
+            CustomLlmApiKeyInput.Password = config.CustomLlmApiKey ?? string.Empty;
 
             // Hydrate Key Inputs
             DeepLApiKeyInput.Password = config.DeepLApiKey ?? string.Empty;
@@ -156,6 +169,34 @@ namespace QuickTranslator
             UpdateProviderStatusBadge(config.ActiveEngine);
 
             _isInitializing = false;
+
+            if (config.ActiveEngine == "DoubleTake")
+            {
+                _ = RefreshCloudQuotaAsync();
+            }
+        }
+
+        private static void SelectComboByTag(ComboBox combo, string tag)
+        {
+            for (int i = 0; i < combo.Items.Count; i++)
+            {
+                if (combo.Items[i] is ComboBoxItem item &&
+                    string.Equals(item.Tag as string, tag, StringComparison.OrdinalIgnoreCase))
+                {
+                    combo.SelectedIndex = i;
+                    return;
+                }
+            }
+            if (combo.Items.Count > 0) combo.SelectedIndex = 0;
+        }
+
+        private async Task RefreshCloudQuotaAsync()
+        {
+            var (ok, summary) = await _translator.FetchQuotaAsync();
+            if (ok && !string.IsNullOrWhiteSpace(summary))
+            {
+                CloudQuotaStatusText.Text = summary;
+            }
         }
 
         private void PopulateLanguageCombo(ComboBox combo, string selectedCode)
@@ -487,13 +528,13 @@ namespace QuickTranslator
 
         private void UpdateEngineDrawer(string engine)
         {
-            GoogleConfigPanel.Visibility = engine == "Google" ? Visibility.Visible : Visibility.Collapsed;
-            BingConfigPanel.Visibility   = engine == "Bing"   ? Visibility.Visible : Visibility.Collapsed;
-            DeepLConfigPanel.Visibility  = engine == "DeepL"  ? Visibility.Visible : Visibility.Collapsed;
-            BaiduConfigPanel.Visibility  = engine == "Baidu"  ? Visibility.Visible : Visibility.Collapsed;
-            PapagoConfigPanel.Visibility = engine == "Papago" ? Visibility.Visible : Visibility.Collapsed;
-            YandexConfigPanel.Visibility = engine == "Yandex" ? Visibility.Visible : Visibility.Collapsed;
-            YoudaoConfigPanel.Visibility = engine == "Youdao" ? Visibility.Visible : Visibility.Collapsed;
+            DoubleTakeConfigPanel.Visibility = engine == "DoubleTake" ? Visibility.Visible : Visibility.Collapsed;
+            CustomLlmConfigPanel.Visibility  = engine == "CustomLLM"  ? Visibility.Visible : Visibility.Collapsed;
+            DeepLConfigPanel.Visibility      = engine == "DeepL"      ? Visibility.Visible : Visibility.Collapsed;
+            BaiduConfigPanel.Visibility      = engine == "Baidu"      ? Visibility.Visible : Visibility.Collapsed;
+            PapagoConfigPanel.Visibility     = engine == "Papago"     ? Visibility.Visible : Visibility.Collapsed;
+            YandexConfigPanel.Visibility     = engine == "Yandex"     ? Visibility.Visible : Visibility.Collapsed;
+            YoudaoConfigPanel.Visibility     = engine == "Youdao"     ? Visibility.Visible : Visibility.Collapsed;
 
             TestResultStatusText.Text = "Click Test Connection to verify credentials & check latency.";
         }
@@ -501,27 +542,35 @@ namespace QuickTranslator
         private void UpdateProviderStatusBadge(string engine)
         {
             var config = SettingsManager.Current;
-            bool isBuiltIn = (engine == "Google" || engine == "Bing");
+            bool isCloud = engine == "DoubleTake";
+            bool hasPass = isCloud && !string.IsNullOrWhiteSpace(config.CloudLicenseKey);
             bool hasKey = engine switch
             {
-                "DeepL"  => !string.IsNullOrWhiteSpace(config.DeepLApiKey),
-                "Baidu"  => !string.IsNullOrWhiteSpace(config.BaiduAppId) && !string.IsNullOrWhiteSpace(config.BaiduSecretKey),
-                "Papago" => !string.IsNullOrWhiteSpace(config.PapagoClientId) && !string.IsNullOrWhiteSpace(config.PapagoClientSecret),
-                "Yandex" => !string.IsNullOrWhiteSpace(config.YandexApiKey),
-                "Youdao" => !string.IsNullOrWhiteSpace(config.YoudaoAppKey) && !string.IsNullOrWhiteSpace(config.YoudaoAppSecret),
-                _ => true
+                "CustomLLM" => !string.IsNullOrWhiteSpace(config.CustomLlmBaseUrl) && !string.IsNullOrWhiteSpace(config.CustomLlmModel),
+                "DeepL"     => !string.IsNullOrWhiteSpace(config.DeepLApiKey),
+                "Baidu"     => !string.IsNullOrWhiteSpace(config.BaiduAppId) && !string.IsNullOrWhiteSpace(config.BaiduSecretKey),
+                "Papago"    => !string.IsNullOrWhiteSpace(config.PapagoClientId) && !string.IsNullOrWhiteSpace(config.PapagoClientSecret),
+                "Yandex"    => !string.IsNullOrWhiteSpace(config.YandexApiKey),
+                "Youdao"    => !string.IsNullOrWhiteSpace(config.YoudaoAppKey) && !string.IsNullOrWhiteSpace(config.YoudaoAppSecret),
+                _ => false
             };
 
-            if (isBuiltIn)
+            if (hasPass)
             {
                 ProviderStatusBadge.Background = new SolidColorBrush(Color.FromArgb(0x1A, 0x4A, 0xDE, 0x80));
-                ProviderStatusBadgeText.Text = "✓ Ready (Built-in)";
+                ProviderStatusBadgeText.Text = "✓ 1-Year Pass";
+                ProviderStatusBadgeText.Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x4A, 0xDE, 0x80));
+            }
+            else if (isCloud)
+            {
+                ProviderStatusBadge.Background = new SolidColorBrush(Color.FromArgb(0x1A, 0x4A, 0xDE, 0x80));
+                ProviderStatusBadgeText.Text = "✓ Ready (Free Tier)";
                 ProviderStatusBadgeText.Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x4A, 0xDE, 0x80));
             }
             else if (hasKey)
             {
                 ProviderStatusBadge.Background = new SolidColorBrush(Color.FromArgb(0x1A, 0x38, 0xBD, 0xF8));
-                ProviderStatusBadgeText.Text = "✓ Keys Configured";
+                ProviderStatusBadgeText.Text = "✓ BYOK Configured";
                 ProviderStatusBadgeText.Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x38, 0xBD, 0xF8));
             }
             else
@@ -532,18 +581,74 @@ namespace QuickTranslator
             }
         }
 
+        private void CloudModeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isInitializing && CloudModeCombo.SelectedItem is ComboBoxItem item && item.Tag is string mode)
+            {
+                SettingsManager.Current.CloudMode = mode;
+                SettingsManager.SaveSettings();
+            }
+        }
+
+        private void CloudRegionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isInitializing && CloudRegionCombo.SelectedItem is ComboBoxItem item && item.Tag is string region)
+            {
+                SettingsManager.Current.CloudRegion = region;
+                SettingsManager.SaveSettings();
+            }
+        }
+
+        private async void ActivateLicenseButton_Click(object sender, RoutedEventArgs e)
+        {
+            SyncKeysToConfig();
+            SettingsManager.SaveSettings();
+
+            ActivateLicenseButton.IsEnabled = false;
+            LicenseActivationStatusText.Text = "Activating 1-Year Pass…";
+
+            try
+            {
+                var res = await _translator.ActivateLicenseAsync(CloudLicenseKeyInput.Text);
+                LicenseActivationStatusText.Text = res.Message;
+                if (res.Success)
+                {
+                    if (!string.IsNullOrWhiteSpace(res.QuotaSummary))
+                        CloudQuotaStatusText.Text = res.QuotaSummary;
+                    UpdateProviderStatusBadge("DoubleTake");
+                }
+            }
+            catch (Exception ex)
+            {
+                LicenseActivationStatusText.Text = $"✕ {ex.Message}";
+            }
+            finally
+            {
+                ActivateLicenseButton.IsEnabled = true;
+            }
+        }
+
         private void OnKeyInputChanged(object sender, RoutedEventArgs e)
         {
             if (_isInitializing) return;
             SyncKeysToConfig();
             SettingsManager.SaveSettings();
-            string engine = (EngineSelectorCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "Google";
+            string engine = (EngineSelectorCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "DoubleTake";
             UpdateProviderStatusBadge(engine);
         }
 
         private void SyncKeysToConfig()
         {
             var config = SettingsManager.Current;
+            config.CloudLicenseKey = CloudLicenseKeyInput.Text?.Trim();
+            config.CloudApiBaseUrl = string.IsNullOrWhiteSpace(CloudApiBaseUrlInput.Text)
+                ? SettingsManager.DefaultCloudApiBaseUrl
+                : CloudApiBaseUrlInput.Text.Trim();
+
+            config.CustomLlmBaseUrl = CustomLlmBaseUrlInput.Text?.Trim();
+            config.CustomLlmModel = CustomLlmModelInput.Text?.Trim();
+            config.CustomLlmApiKey = CustomLlmApiKeyInput.Password?.Trim();
+
             config.DeepLApiKey = DeepLApiKeyInput.Password?.Trim();
             config.DeepLIsPro = DeepLProRadio.IsChecked == true;
 
@@ -563,7 +668,7 @@ namespace QuickTranslator
         {
             SyncKeysToConfig();
             SettingsManager.SaveSettings();
-            string engine = (EngineSelectorCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "Google";
+            string engine = (EngineSelectorCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "DoubleTake";
             UpdateProviderStatusBadge(engine);
             TestResultStatusText.Text = "✓ Credentials saved securely into Windows Credential Vault.";
         }
@@ -573,7 +678,7 @@ namespace QuickTranslator
             SyncKeysToConfig();
             SettingsManager.SaveSettings();
 
-            string engine = (EngineSelectorCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "Google";
+            string engine = (EngineSelectorCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "DoubleTake";
 
             TestConnectionButton.IsEnabled = false;
             TestProgressRing.Visibility = Visibility.Visible;
@@ -586,6 +691,8 @@ namespace QuickTranslator
                 if (result.Success)
                 {
                     TestResultStatusText.Text = $"✓ Connected ({result.LatencyMs}ms) · Output: \"{result.TranslatedText}\"";
+                    if (!string.IsNullOrWhiteSpace(result.QuotaSummary))
+                        CloudQuotaStatusText.Text = result.QuotaSummary;
                     UpdateProviderStatusBadge(engine);
                 }
                 else
