@@ -2,7 +2,7 @@
 
 # 02. Official Cloud Wallet, Checkout & Packaging Requirements
 
-**ID Prefix:** `REQ-CLD-*`, `REQ-PKG-*` · **As-Built Cards:** Pending Stage 4 (`docs/modules/`)
+**ID Prefix:** `REQ-CLD-*`, `REQ-PKG-*` · **As-Built Cards:** [cloud-wallet-and-checkout.md](../modules/cloud-wallet-and-checkout.md)
 
 ## 1. Capability Overview & Boundaries
 
@@ -66,7 +66,7 @@ This domain specifies how the DoubleTake desktop client integrates with `doublet
 - **Invariants & Rejections:** Unpackaged builds must degrade Store-only IAP calls gracefully without runtime crashes.
 - **Verified By:** `AC-12`.
 
-### `REQ-PKG-03` `[Target]` — Same-PR Public Documentation & Legal Sync
+### `REQ-PKG-03` `[Live]` — Same-PR Public Documentation & Legal Sync
 - **Actor:** Maintainer shipping the Wave 1 client release.
 - **Behavior:** Update public [README.md](../../README.md), update [PRIVACY.md](../../PRIVACY.md) (distinguishing BYOK vs. Official Cloud wallet/ledger metadata and zero-retention pass-through), and add `TERMS.md` (metering rates, regional wallet lock, non-expiring credits, refund posture) in the same shipping PR that activates Wave 1 runtime behavior.
 - **Invariants & Rejections:** Public documentation must never advertise unshipped capabilities or retain retired 1-Year Pass claims after Wave 1 merges.

@@ -2,7 +2,7 @@
 
 # 03. Non-Functional Requirements & Acceptance Criteria
 
-**ID Prefix:** `NFR-*`, `AC-*` · **Traceability:** Pending Stage 5 (`docs/testing/traceability-matrix.md`)
+**ID Prefix:** `NFR-*`, `AC-*` · **Traceability:** [traceability-matrix.md](../testing/traceability-matrix.md)
 
 ## 1. Non-Functional Requirements
 
@@ -37,4 +37,4 @@
 | `AC-10` | `[Target]` | `REQ-CLD-06`, `NFR-SEC-02`, `NFR-REL-02` | Given a `global` MSIX Store install, when purchasing a consumable pack (and when simulating an app crash between Store purchase and server redemption), then startup auto-recovery completes server-side verification/fulfillment once and restores balance on a second PC via MS Store identity. | MS Store Sandbox E2E |
 | `AC-11` | `[Target]` | `REQ-CLD-07`, `NFR-REL-01` | Given an upgrade from `v1.0.2+` to Wave 1, when opening Settings, then zero 1-Year Pass or `10/day` labels remain, Recovery Key copy/restore attaches an existing wallet accurately, and existing BYOK/history/exclusion data stays intact. | Unit / Upgrade E2E |
 | `AC-12` | `[Target]` | `REQ-PKG-01`, `REQ-PKG-02` | Given both the MSIX (`runFullTrust`) Store build and the unpackaged `.exe` build installed on Windows 11, then both pass `WH_KEYBOARD_LL` hotkey capture, `PasswordVault`, and `cn` QR checkout; MSIX supports Store IAP while `.exe` degrades Store IAP gracefully without crashing. | Windows CI + Manual Packaging QA |
-| `AC-13` | `[Target]` | `REQ-PKG-03` | Given the Wave 1 release PR, when auditing `README.md`, `PRIVACY.md`, and `TERMS.md`, then all three accurately document Prepaid Character Packs, regional routing, zero-retention privacy, and contain zero retired 1-Year Pass claims. | PR Review / Docs Audit |
+| `AC-13` | `[Live]` | `REQ-PKG-03` | Given the Wave 1 release PR, when auditing `README.md`, `PRIVACY.md`, and `TERMS.md`, then all three accurately document Prepaid Character Packs, regional routing, zero-retention privacy, and contain zero retired 1-Year Pass claims. | PR Review / Docs Audit |

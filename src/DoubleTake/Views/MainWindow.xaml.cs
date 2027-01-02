@@ -120,11 +120,16 @@ namespace QuickTranslator
 
             // Hydrate DoubleTake Cloud & Custom LLM Inputs
             SelectComboByTag(CloudModeCombo, config.CloudMode ?? "fast");
-            SelectComboByTag(CloudRegionCombo, config.CloudRegion ?? "auto");
-            CloudLicenseKeyInput.Text = config.CloudLicenseKey ?? string.Empty;
+            SelectComboByTag(CloudRegionCombo, string.IsNullOrWhiteSpace(config.CloudRegion) ? PackageIdentityHelper.DetectDefaultCloudRegion() : config.CloudRegion);
+            CloudRecoveryKeyInput.Text = config.CloudRecoveryKey ?? string.Empty;
             CloudApiBaseUrlInput.Text = string.IsNullOrWhiteSpace(config.CloudApiBaseUrl)
                 ? SettingsManager.DefaultCloudApiBaseUrl
                 : config.CloudApiBaseUrl;
+            RestorePurchasesButton.Visibility = PackageIdentityHelper.IsPackaged() &&
+                string.Equals(config.CloudRegion, "global", StringComparison.OrdinalIgnoreCase)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            CloudWalletService.WalletUpdated += OnCloudWalletUpdated;
 
             CustomLlmBaseUrlInput.Text = config.CustomLlmBaseUrl ?? "https://api.openai.com/v1";
             CustomLlmModelInput.Text = config.CustomLlmModel ?? "gpt-4o-mini";
@@ -172,7 +177,12 @@ namespace QuickTranslator
 
             if (config.ActiveEngine == "DoubleTake")
             {
-                _ = RefreshCloudQuotaAsync();
+                _ = RefreshCloudWalletAsync();
+                if (PackageIdentityHelper.IsPackaged() &&
+                    string.Equals(config.CloudRegion, "global", StringComparison.OrdinalIgnoreCase))
+                {
+                    _ = TryStartupMsStoreRestoreAsync();
+                }
             }
         }
 
@@ -190,13 +200,89 @@ namespace QuickTranslator
             if (combo.Items.Count > 0) combo.SelectedIndex = 0;
         }
 
-        private async Task RefreshCloudQuotaAsync()
+        private void OnCloudWalletUpdated(WalletSnapshotDto wallet)
         {
-            var (ok, summary) = await _translator.FetchQuotaAsync();
-            if (ok && !string.IsNullOrWhiteSpace(summary))
+            DispatcherQueue.TryEnqueue(() => ApplyWalletSnapshotToUi(wallet));
+        }
+
+        private void ApplyWalletSnapshotToUi(WalletSnapshotDto wallet)
+        {
+            if (wallet == null) return;
+            CloudWalletBalanceText.Text = wallet.FormatBalanceSummary();
+            CloudWalletSubtext.Text = $"Up to {wallet.BalanceChars * 5L:N0} Smart LLM chars · Non-expiring · Zero-retention proxy.";
+
+            _isInitializing = true;
+            SelectComboByTag(CloudRegionCombo, wallet.Region);
+            CloudRegionCombo.IsEnabled = !wallet.RegionLocked;
+            _isInitializing = false;
+
+            CloudRegionLockNote.Text = wallet.RegionLocked
+                ? (wallet.Region == "cn"
+                    ? "Locked to China (Youdao + Qwen)."
+                    : "Locked to Global (Google Cloud + Gemini).")
+                : "Switchable before your first paid pack.";
+
+            RestorePurchasesButton.Visibility = PackageIdentityHelper.IsPackaged() && wallet.Region == "global"
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            if (!string.IsNullOrWhiteSpace(SettingsManager.Current.CloudRecoveryKey) &&
+                string.IsNullOrWhiteSpace(CloudRecoveryKeyInput.Text))
             {
-                CloudQuotaStatusText.Text = summary;
+                _isInitializing = true;
+                CloudRecoveryKeyInput.Text = SettingsManager.Current.CloudRecoveryKey;
+                _isInitializing = false;
             }
+
+            UpdateProviderStatusBadge(SettingsManager.Current.ActiveEngine);
+        }
+
+        private async Task RefreshCloudWalletAsync()
+        {
+            var (ok, wallet, _) = await CloudWalletService.FetchWalletAsync();
+            if (ok && wallet != null)
+            {
+                ApplyWalletSnapshotToUi(wallet);
+            }
+        }
+
+        private async Task TryStartupMsStoreRestoreAsync()
+        {
+            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+            var restored = await MsStoreIapService.RestoreAndSyncAsync(hwnd);
+            if (restored.Success && restored.Wallet != null)
+            {
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    ApplyWalletSnapshotToUi(restored.Wallet);
+                    if (restored.CreditedChars > 0)
+                    {
+                        RecoveryKeyStatusText.Text = $"✓ Previous Store purchase restored: +{restored.CreditedChars:N0} chars.";
+                    }
+                });
+            }
+        }
+
+        public async void OpenSettingsAndTopUp()
+        {
+            ShowAndActivate();
+            NavView.SelectedItem = NavView.SettingsItem;
+            TranslateView.Visibility = Visibility.Collapsed;
+            HistoryView.Visibility = Visibility.Collapsed;
+            SettingsView.Visibility = Visibility.Visible;
+            await ShowTopUpDialogAsync();
+        }
+
+        private async Task ShowTopUpDialogAsync()
+        {
+            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+            string region = CloudWalletService.CurrentWallet?.Region ?? SettingsManager.Current.CloudRegion ?? "global";
+            var dialog = new TopUpDialog(hwnd, region)
+            {
+                XamlRoot = this.Content.XamlRoot
+            };
+            await dialog.ShowAsync();
+            await RefreshCloudWalletAsync();
         }
 
         private void PopulateLanguageCombo(ComboBox combo, string selectedCode)
@@ -543,7 +629,8 @@ namespace QuickTranslator
         {
             var config = SettingsManager.Current;
             bool isCloud = engine == "DoubleTake";
-            bool hasPass = isCloud && !string.IsNullOrWhiteSpace(config.CloudLicenseKey);
+            var wallet = CloudWalletService.CurrentWallet;
+            bool isPaid = isCloud && (wallet?.Tier == "paid" || !string.IsNullOrWhiteSpace(config.CloudRecoveryKey));
             bool hasKey = engine switch
             {
                 "CustomLLM" => !string.IsNullOrWhiteSpace(config.CustomLlmBaseUrl) && !string.IsNullOrWhiteSpace(config.CustomLlmModel),
@@ -555,16 +642,16 @@ namespace QuickTranslator
                 _ => false
             };
 
-            if (hasPass)
+            if (isPaid)
             {
                 ProviderStatusBadge.Background = new SolidColorBrush(Color.FromArgb(0x1A, 0x4A, 0xDE, 0x80));
-                ProviderStatusBadgeText.Text = "✓ 1-Year Pass";
+                ProviderStatusBadgeText.Text = wallet != null ? $"✓ {wallet.BalanceChars:N0} chars" : "✓ Prepaid Pack";
                 ProviderStatusBadgeText.Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x4A, 0xDE, 0x80));
             }
             else if (isCloud)
             {
                 ProviderStatusBadge.Background = new SolidColorBrush(Color.FromArgb(0x1A, 0x4A, 0xDE, 0x80));
-                ProviderStatusBadgeText.Text = "✓ Ready (Free Tier)";
+                ProviderStatusBadgeText.Text = wallet != null ? $"✓ Trial ({wallet.BalanceChars:N0} chars)" : "✓ Welcome Trial";
                 ProviderStatusBadgeText.Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x4A, 0xDE, 0x80));
             }
             else if (hasKey)
@@ -590,41 +677,96 @@ namespace QuickTranslator
             }
         }
 
-        private void CloudRegionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private async void CloudRegionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (!_isInitializing && CloudRegionCombo.SelectedItem is ComboBoxItem item && item.Tag is string region)
+            if (_isInitializing || CloudRegionCombo.SelectedItem is not ComboBoxItem item || item.Tag is not string region)
+                return;
+
+            var (ok, wallet, err) = await CloudWalletService.SwitchRegionAsync(region);
+            if (ok && wallet != null)
             {
-                SettingsManager.Current.CloudRegion = region;
-                SettingsManager.SaveSettings();
+                ApplyWalletSnapshotToUi(wallet);
+            }
+            else
+            {
+                RecoveryKeyStatusText.Text = $"✕ {err ?? "Unable to switch region."}";
+                await RefreshCloudWalletAsync();
             }
         }
 
-        private async void ActivateLicenseButton_Click(object sender, RoutedEventArgs e)
+        private async void TopUpButton_Click(object sender, RoutedEventArgs e)
+        {
+            await ShowTopUpDialogAsync();
+        }
+
+        private async void RestorePurchasesButton_Click(object sender, RoutedEventArgs e)
+        {
+            RestorePurchasesButton.IsEnabled = false;
+            RecoveryKeyStatusText.Text = "Syncing Microsoft Store purchases…";
+            try
+            {
+                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+                var result = await MsStoreIapService.RestoreAndSyncAsync(hwnd);
+                if (result.Success && result.Wallet != null)
+                {
+                    ApplyWalletSnapshotToUi(result.Wallet);
+                    RecoveryKeyStatusText.Text = result.CreditedChars > 0
+                        ? $"✓ Restored +{result.CreditedChars:N0} chars from Microsoft Store."
+                        : "✓ Wallet synced with Microsoft Store.";
+                }
+                else
+                {
+                    RecoveryKeyStatusText.Text = result.ErrorMessage ?? "No previous Store wallet found for this Microsoft account.";
+                }
+            }
+            finally
+            {
+                RestorePurchasesButton.IsEnabled = true;
+            }
+        }
+
+        private void CopyRecoveryKeySettingsButton_Click(object sender, RoutedEventArgs e)
+        {
+            string key = CloudRecoveryKeyInput.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                RecoveryKeyStatusText.Text = "No Recovery Key yet. One is generated automatically on your first pack purchase.";
+                return;
+            }
+            var pkg = new DataPackage();
+            pkg.SetText(key);
+            Clipboard.SetContent(pkg);
+            RecoveryKeyStatusText.Text = "✓ Recovery Key copied to clipboard.";
+        }
+
+        private async void AttachRecoveryKeyButton_Click(object sender, RoutedEventArgs e)
         {
             SyncKeysToConfig();
             SettingsManager.SaveSettings();
 
-            ActivateLicenseButton.IsEnabled = false;
-            LicenseActivationStatusText.Text = "Activating 1-Year Pass…";
+            AttachRecoveryKeyButton.IsEnabled = false;
+            RecoveryKeyStatusText.Text = "Attaching Recovery Key…";
 
             try
             {
-                var res = await _translator.ActivateLicenseAsync(CloudLicenseKeyInput.Text);
-                LicenseActivationStatusText.Text = res.Message;
-                if (res.Success)
+                var (ok, wallet, err) = await CloudWalletService.AttachRecoveryKeyAsync(CloudRecoveryKeyInput.Text);
+                if (ok && wallet != null)
                 {
-                    if (!string.IsNullOrWhiteSpace(res.QuotaSummary))
-                        CloudQuotaStatusText.Text = res.QuotaSummary;
-                    UpdateProviderStatusBadge("DoubleTake");
+                    ApplyWalletSnapshotToUi(wallet);
+                    RecoveryKeyStatusText.Text = $"✓ Wallet attached ({wallet.BalanceChars:N0} chars · {wallet.Region.ToUpperInvariant()}).";
+                }
+                else
+                {
+                    RecoveryKeyStatusText.Text = $"✕ {err ?? "Recovery Key not recognized."}";
                 }
             }
             catch (Exception ex)
             {
-                LicenseActivationStatusText.Text = $"✕ {ex.Message}";
+                RecoveryKeyStatusText.Text = $"✕ {ex.Message}";
             }
             finally
             {
-                ActivateLicenseButton.IsEnabled = true;
+                AttachRecoveryKeyButton.IsEnabled = true;
             }
         }
 
@@ -640,7 +782,7 @@ namespace QuickTranslator
         private void SyncKeysToConfig()
         {
             var config = SettingsManager.Current;
-            config.CloudLicenseKey = CloudLicenseKeyInput.Text?.Trim();
+            config.CloudRecoveryKey = CloudRecoveryKeyInput.Text?.Trim();
             config.CloudApiBaseUrl = string.IsNullOrWhiteSpace(CloudApiBaseUrlInput.Text)
                 ? SettingsManager.DefaultCloudApiBaseUrl
                 : CloudApiBaseUrlInput.Text.Trim();
@@ -691,8 +833,8 @@ namespace QuickTranslator
                 if (result.Success)
                 {
                     TestResultStatusText.Text = $"✓ Connected ({result.LatencyMs}ms) · Output: \"{result.TranslatedText}\"";
-                    if (!string.IsNullOrWhiteSpace(result.QuotaSummary))
-                        CloudQuotaStatusText.Text = result.QuotaSummary;
+                    if (result.Wallet != null)
+                        ApplyWalletSnapshotToUi(result.Wallet);
                     UpdateProviderStatusBadge(engine);
                 }
                 else

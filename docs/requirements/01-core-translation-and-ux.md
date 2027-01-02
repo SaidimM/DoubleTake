@@ -2,7 +2,7 @@
 
 # 01. Core Translation, Desktop UX & BYOK Requirements
 
-**ID Prefix:** `REQ-UX-*`, `REQ-BYOK-*` · **As-Built Cards:** Pending Stage 4 (`docs/modules/`)
+**ID Prefix:** `REQ-UX-*`, `REQ-BYOK-*` · **As-Built Cards:** [core-translation-and-byok.md](../modules/core-translation-and-byok.md)
 
 ## 1. Capability Overview & Boundaries
 

@@ -20,17 +20,10 @@ namespace QuickTranslator
         public bool Refined { get; set; }
         public string EngineUsed { get; set; }
         public string ProviderDetail { get; set; }
-        public string QuotaSummary { get; set; }
+        public string ErrorCode { get; set; }
         public string ErrorMessage { get; set; }
         public long LatencyMs { get; set; }
-    }
-
-    public class LicenseActivationResult
-    {
-        public bool Success { get; set; }
-        public string Message { get; set; }
-        public string QuotaSummary { get; set; }
-        public string ExpiresAt { get; set; }
+        public WalletSnapshotDto Wallet { get; set; }
     }
 
     public class TranslationService
@@ -138,6 +131,7 @@ namespace QuickTranslator
             string sourceLang = "auto",
             string engine = null,
             string style = "natural",
+            string refineToken = null,
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -154,7 +148,7 @@ namespace QuickTranslator
                 }
                 else
                 {
-                    res = await ExecuteDoubleTakeRefineAsync(sourceText, draftText, targetLang, sourceLang, style, cancellationToken);
+                    res = await ExecuteDoubleTakeRefineAsync(sourceText, draftText, targetLang, sourceLang, style, refineToken, cancellationToken);
                 }
 
                 sw.Stop();
@@ -194,89 +188,6 @@ namespace QuickTranslator
             sw.Stop();
             res.LatencyMs = sw.ElapsedMilliseconds;
             return res;
-        }
-
-        public async Task<LicenseActivationResult> ActivateLicenseAsync(string licenseKey, CancellationToken cancellationToken = default)
-        {
-            var config = SettingsManager.Current;
-            string baseUrl = GetCloudBaseUrl(config);
-            string normalizedKey = licenseKey?.Trim().ToUpperInvariant() ?? string.Empty;
-
-            if (string.IsNullOrWhiteSpace(normalizedKey))
-            {
-                return new LicenseActivationResult { Success = false, Message = "Enter a valid license key (DT-XXXX-XXXX-XXXX)." };
-            }
-
-            try
-            {
-                using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/v1/license/activate");
-                var payload = JsonSerializer.Serialize(new
-                {
-                    licenseKey = normalizedKey,
-                    deviceId = config.DeviceId,
-                    deviceName = Environment.MachineName
-                });
-                req.Content = new StringContent(payload, Encoding.UTF8, "application/json");
-
-                var resp = await client.SendAsync(req, cancellationToken);
-                var body = await resp.Content.ReadAsStringAsync(cancellationToken);
-                using var doc = JsonDocument.Parse(body);
-                var root = doc.RootElement;
-
-                if (!resp.IsSuccessStatusCode)
-                {
-                    string err = TryGetString(root, "message") ?? TryGetString(root, "error") ?? $"Activation failed (HTTP {(int)resp.StatusCode})";
-                    return new LicenseActivationResult { Success = false, Message = err };
-                }
-
-                config.CloudLicenseKey = normalizedKey;
-                SettingsManager.SaveSettings();
-
-                string expiresAt = TryGetString(root, "expiresAt") ?? string.Empty;
-                int usedDevices = root.TryGetProperty("devicesUsed", out var du) ? du.GetInt32() : 1;
-                int maxDevices = root.TryGetProperty("maxDevices", out var md) ? md.GetInt32() : 3;
-                string quotaText = FormatQuotaFromElement(root);
-
-                string expShort = expiresAt.Length >= 10 ? expiresAt.Substring(0, 10) : expiresAt;
-                return new LicenseActivationResult
-                {
-                    Success = true,
-                    ExpiresAt = expiresAt,
-                    QuotaSummary = quotaText,
-                    Message = $"✓ 1-Year Pass active ({usedDevices}/{maxDevices} devices · expires {expShort})"
-                };
-            }
-            catch (Exception ex)
-            {
-                return new LicenseActivationResult { Success = false, Message = $"Activation error: {ex.Message}" };
-            }
-        }
-
-        public async Task<(bool Success, string Summary)> FetchQuotaAsync(CancellationToken cancellationToken = default)
-        {
-            var config = SettingsManager.Current;
-            string baseUrl = GetCloudBaseUrl(config);
-            try
-            {
-                using var req = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/v1/quota");
-                AttachCloudHeaders(req, config);
-
-                var resp = await client.SendAsync(req, cancellationToken);
-                var body = await resp.Content.ReadAsStringAsync(cancellationToken);
-                using var doc = JsonDocument.Parse(body);
-
-                if (!resp.IsSuccessStatusCode)
-                {
-                    string err = TryGetString(doc.RootElement, "message") ?? $"HTTP {(int)resp.StatusCode}";
-                    return (false, err);
-                }
-
-                return (true, FormatQuotaFromElement(doc.RootElement));
-            }
-            catch (Exception ex)
-            {
-                return (false, ex.Message);
-            }
         }
 
         private async Task<TranslationResult> ExecuteEngineAsync(
@@ -347,20 +258,25 @@ namespace QuickTranslator
             var resp = await client.SendAsync(req, cancellationToken);
             var body = await resp.Content.ReadAsStringAsync(cancellationToken);
 
-            using var doc = JsonDocument.Parse(body);
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
             var root = doc.RootElement;
+            var wallet = CloudWalletService.ParseWalletFromParent(root);
+            if (wallet != null) CloudWalletService.UpdateFromSnapshot(wallet);
 
             if (!resp.IsSuccessStatusCode)
             {
-                string errMsg = TryGetString(root, "message")
-                    ?? TryGetString(root, "error")
-                    ?? $"DoubleTake Cloud HTTP {(int)resp.StatusCode}";
+                var (errCode, errMsg) = CloudWalletService.ParseError(root, (int)resp.StatusCode);
+                if (errCode == "UPSTREAM_UNAVAILABLE")
+                {
+                    errMsg = "Translation service temporarily unavailable — no characters were deducted.";
+                }
                 return new TranslationResult
                 {
                     Success = false,
+                    ErrorCode = errCode,
                     ErrorMessage = errMsg,
                     EngineUsed = "DoubleTake",
-                    QuotaSummary = FormatQuotaFromElement(root)
+                    Wallet = wallet
                 };
             }
 
@@ -378,7 +294,7 @@ namespace QuickTranslator
                 Refined = root.TryGetProperty("refined", out var rf) && rf.ValueKind == JsonValueKind.True,
                 EngineUsed = "DoubleTake",
                 ProviderDetail = TryGetString(root, "provider"),
-                QuotaSummary = FormatQuotaFromElement(root)
+                Wallet = wallet
             };
         }
 
@@ -388,21 +304,33 @@ namespace QuickTranslator
             string targetLang,
             string sourceLang,
             string style,
+            string refineToken,
             CancellationToken cancellationToken)
         {
             var config = SettingsManager.Current;
             string baseUrl = GetCloudBaseUrl(config);
+
+            if (string.IsNullOrWhiteSpace(refineToken))
+            {
+                return new TranslationResult
+                {
+                    Success = false,
+                    ErrorCode = "INVALID_REFINE_TOKEN",
+                    ErrorMessage = "Refine token unavailable — re-translate with DoubleTake Cloud to enable free AI Refine.",
+                    EngineUsed = "DoubleTake"
+                };
+            }
 
             using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/v1/refine");
             AttachCloudHeaders(req, config);
 
             var payload = JsonSerializer.Serialize(new
             {
+                refineToken = refineToken,
                 sourceText = sourceText,
                 draftText = draftText,
                 sourceLang = string.IsNullOrWhiteSpace(sourceLang) ? "auto" : sourceLang,
                 targetLang = string.IsNullOrWhiteSpace(targetLang) ? "zh-CN" : targetLang,
-                region = string.IsNullOrWhiteSpace(config.CloudRegion) ? "auto" : config.CloudRegion,
                 style = string.IsNullOrWhiteSpace(style) ? "natural" : style,
                 stream = false
             });
@@ -411,15 +339,22 @@ namespace QuickTranslator
             var resp = await client.SendAsync(req, cancellationToken);
             var body = await resp.Content.ReadAsStringAsync(cancellationToken);
 
-            using var doc = JsonDocument.Parse(body);
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
             var root = doc.RootElement;
+            var wallet = CloudWalletService.ParseWalletFromParent(root);
+            if (wallet != null) CloudWalletService.UpdateFromSnapshot(wallet);
 
             if (!resp.IsSuccessStatusCode)
             {
-                string errMsg = TryGetString(root, "message")
-                    ?? TryGetString(root, "error")
-                    ?? $"Refine failed (HTTP {(int)resp.StatusCode})";
-                return new TranslationResult { Success = false, ErrorMessage = errMsg, EngineUsed = "DoubleTake" };
+                var (errCode, errMsg) = CloudWalletService.ParseError(root, (int)resp.StatusCode);
+                return new TranslationResult
+                {
+                    Success = false,
+                    ErrorCode = errCode,
+                    ErrorMessage = errMsg,
+                    EngineUsed = "DoubleTake",
+                    Wallet = wallet
+                };
             }
 
             string refined = TryGetString(root, "translatedText");
@@ -434,7 +369,7 @@ namespace QuickTranslator
                 Refined = true,
                 EngineUsed = "DoubleTake",
                 ProviderDetail = TryGetString(root, "provider"),
-                QuotaSummary = FormatQuotaFromElement(root)
+                Wallet = wallet
             };
         }
 
@@ -728,9 +663,10 @@ namespace QuickTranslator
         private static void AttachCloudHeaders(HttpRequestMessage req, AppSettings config)
         {
             req.Headers.Add("X-Device-Id", config.DeviceId);
-            if (!string.IsNullOrWhiteSpace(config.CloudLicenseKey))
+            req.Headers.Add("X-DoubleTake-Region", string.IsNullOrWhiteSpace(config.CloudRegion) ? "global" : config.CloudRegion);
+            if (!string.IsNullOrWhiteSpace(config.CloudRecoveryKey))
             {
-                req.Headers.Add("X-License-Key", config.CloudLicenseKey.Trim());
+                req.Headers.Add("X-Recovery-Key", config.CloudRecoveryKey.Trim());
             }
         }
 
@@ -750,25 +686,6 @@ namespace QuickTranslator
                 return val.GetString();
             }
             return null;
-        }
-
-        private static string FormatQuotaFromElement(JsonElement root)
-        {
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("quota", out var q) || q.ValueKind != JsonValueKind.Object)
-                return null;
-
-            string tier = TryGetString(q, "tier") ?? "free";
-            string period = TryGetString(q, "period") ?? "day";
-            int remaining = q.TryGetProperty("remaining", out var rem) ? rem.GetInt32() : 0;
-            int limit = q.TryGetProperty("limit", out var lim) ? lim.GetInt32() : 0;
-
-            if (tier == "pass")
-            {
-                string exp = TryGetString(q, "passExpiresAt");
-                string expShort = exp != null && exp.Length >= 10 ? $" · exp {exp.Substring(0, 10)}" : "";
-                return $"1-Year Pass · {remaining}/{limit} left this {period}{expShort}";
-            }
-            return $"Free Tier · {remaining}/{limit} left today";
         }
 
         private static string TruncateError(string body)

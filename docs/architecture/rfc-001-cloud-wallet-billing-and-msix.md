@@ -2,7 +2,7 @@
 
 # RFC-001: Client Cloud Wallet, Dual Checkout & MSIX Packaging Architecture
 
-**Status:** Approved · **Implements:** `REQ-CLD-01..07`, `REQ-PKG-01..03`, `NFR-UX-02`, `NFR-SEC-02`, `NFR-REL-02`
+**Status:** Implemented (Windows CI/Store QA Pending) · **Implements:** `REQ-CLD-01..07`, `REQ-PKG-01..03`, `NFR-UX-02`, `NFR-SEC-02`, `NFR-REL-02`
 
 ## 1. Context & Constraints
 
