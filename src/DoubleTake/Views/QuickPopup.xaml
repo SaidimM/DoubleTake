@@ -144,6 +144,26 @@
                                    Foreground="#38BDF8"
                                    TextWrapping="Wrap"
                                    IsTextSelectionEnabled="True" />
+
+                        <!-- Subtle Low-Balance / Depleted Notice (Hidden during normal balance; <= 28px) -->
+                        <Grid x:Name="LowBalanceBar" Visibility="Collapsed" Margin="0,2,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LowBalanceText"
+                                       Grid.Column="0"
+                                       FontSize="11"
+                                       Foreground="#F59E0B"
+                                       VerticalAlignment="Center"
+                                       Text="Low balance" />
+                            <HyperlinkButton x:Name="QuickTopUpLink"
+                                             Grid.Column="1"
+                                             Content="Top Up"
+                                             FontSize="11"
+                                             Padding="4,0"
+                                             Click="QuickTopUpLink_Click" />
+                        </Grid>
                     </StackPanel>
                 </ScrollViewer>
 

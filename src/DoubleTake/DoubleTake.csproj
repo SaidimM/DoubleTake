@@ -11,16 +11,20 @@
     <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
+    <BuildVariant Condition="'$(BuildVariant)' == ''">UnpackagedExe</BuildVariant>
+    <WindowsPackageType Condition="'$(BuildVariant)' == 'StoreMsix'">MSIX</WindowsPackageType>
+    <WindowsPackageType Condition="'$(BuildVariant)' != 'StoreMsix'">None</WindowsPackageType>
     <EnableMsixTooling>true</EnableMsixTooling>
     <SelfContained>true</SelfContained>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <AppxPackageSigningEnabled>true</AppxPackageSigningEnabled>
+    <AppxPackageSigningEnabled Condition="'$(BuildVariant)' == 'StoreMsix'">true</AppxPackageSigningEnabled>
     <PackageCertificateThumbprint>EA4FCD244F6F797C3F57A3BA336C94E4EF5A9CE2</PackageCertificateThumbprint>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.5.240311000" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
     <PackageReference Include="System.Drawing.Common" Version="8.0.0" />
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>

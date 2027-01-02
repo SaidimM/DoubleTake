@@ -102,6 +102,13 @@ namespace QuickTranslator
                         m_window.PopulateAndShowWorkspace(source, target, targetLang);
                     });
                 };
+                m_popup.OnOpenTopUpRequested += () =>
+                {
+                    m_window.DispatcherQueue.TryEnqueue(() =>
+                    {
+                        m_window.OpenSettingsAndTopUp();
+                    });
+                };
 
                 GlobalHotkey.DoubleCtrlPressed += OnDoubleCtrl;
                 GlobalHotkey.Start();

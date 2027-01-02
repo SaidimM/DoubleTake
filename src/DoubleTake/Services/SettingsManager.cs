@@ -47,7 +47,8 @@ namespace QuickTranslator
         public string DeviceId { get; set; } = string.Empty;
         public string CloudApiBaseUrl { get; set; } = "https://h-beyond.com/doubletake-api";
         public string CloudMode { get; set; } = "fast"; // "fast" | "hybrid" | "llm"
-        public string CloudRegion { get; set; } = "auto"; // "auto" | "cn" | "global"
+        public string CloudRegion { get; set; } = string.Empty; // "cn" | "global" (detected from OS HomeGeographicRegion)
+        public bool CloudRegionLocked { get; set; } = false;
 
         // Custom OpenAI-Compatible LLM (BYOK)
         public string CustomLlmBaseUrl { get; set; } = "https://api.openai.com/v1";
@@ -57,7 +58,7 @@ namespace QuickTranslator
         public bool DeepLIsPro { get; set; } = false;
 
         // In-memory secret caching (hydrated from Windows PasswordVault; never persisted to settings.json)
-        [JsonIgnore] public string CloudLicenseKey { get; set; } = string.Empty;
+        [JsonIgnore] public string CloudRecoveryKey { get; set; } = string.Empty;
         [JsonIgnore] public string CustomLlmApiKey { get; set; } = string.Empty;
         [JsonIgnore] public string DeepLApiKey { get; set; } = string.Empty;
         [JsonIgnore] public string BaiduAppId { get; set; } = string.Empty;
@@ -183,9 +184,9 @@ namespace QuickTranslator
                 }
 
                 if (string.IsNullOrWhiteSpace(_current.CloudRegion) ||
-                    (_current.CloudRegion != "auto" && _current.CloudRegion != "cn" && _current.CloudRegion != "global"))
+                    (_current.CloudRegion != "cn" && _current.CloudRegion != "global"))
                 {
-                    _current.CloudRegion = "auto";
+                    _current.CloudRegion = PackageIdentityHelper.DetectDefaultCloudRegion();
                     migrated = true;
                 }
 
@@ -200,8 +201,19 @@ namespace QuickTranslator
                     _current.RecentLanguages = LanguageCatalog.Select(x => x.Code).ToList();
                 }
 
-                // Load secrets from Windows PasswordVault
-                LoadVaultSecret("DoubleTake_LicenseKey", v => _current.CloudLicenseKey = v);
+                // Load secrets from Windows PasswordVault (migrate legacy license key entry if present)
+                LoadVaultSecret("DoubleTake_RecoveryKey", v => _current.CloudRecoveryKey = v);
+                if (string.IsNullOrWhiteSpace(_current.CloudRecoveryKey))
+                {
+                    LoadVaultSecret("DoubleTake_LicenseKey", v =>
+                    {
+                        if (!string.IsNullOrWhiteSpace(v))
+                        {
+                            _current.CloudRecoveryKey = v;
+                            migrated = true;
+                        }
+                    });
+                }
                 LoadVaultSecret("CustomLLM_ApiKey", v => _current.CustomLlmApiKey = v);
                 LoadVaultSecret("DeepL_ApiKey", v => _current.DeepLApiKey = v);
                 LoadVaultSecret("Baidu_AppId", v => _current.BaiduAppId = v);
@@ -254,6 +266,7 @@ namespace QuickTranslator
                     CloudApiBaseUrl = _current.CloudApiBaseUrl,
                     CloudMode = _current.CloudMode,
                     CloudRegion = _current.CloudRegion,
+                    CloudRegionLocked = _current.CloudRegionLocked,
                     CustomLlmBaseUrl = _current.CustomLlmBaseUrl,
                     CustomLlmModel = _current.CustomLlmModel,
                     DeepLIsPro = _current.DeepLIsPro
@@ -263,7 +276,7 @@ namespace QuickTranslator
                 File.WriteAllText(ConfigPath, json);
 
                 // Save secrets into Windows PasswordVault
-                SaveVaultSecret("DoubleTake_LicenseKey", _current.CloudLicenseKey);
+                SaveVaultSecret("DoubleTake_RecoveryKey", _current.CloudRecoveryKey);
                 SaveVaultSecret("CustomLLM_ApiKey", _current.CustomLlmApiKey);
                 SaveVaultSecret("DeepL_ApiKey", _current.DeepLApiKey);
                 SaveVaultSecret("Baidu_AppId", _current.BaiduAppId);

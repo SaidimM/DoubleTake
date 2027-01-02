@@ -51,11 +51,11 @@ Most translation tools force you to break your workflow: copy text, alt-tab to a
   * ↗️ **Open in Workspace:** Expands into the full dual-pane translation workspace with a single click.
 
 ### 2. 🌐 Official Hybrid Cloud + 6 BYOK Engines
-Use the zero-config **DoubleTake Hybrid Cloud** (official commercial APIs with a daily free tier & 1-Year Pass) or bring your own API keys directly client-to-provider:
+Use the zero-config **DoubleTake Hybrid Cloud** (official commercial APIs with a one-time `5,000`-character Welcome Trial & non-expiring Prepaid Character Packs) or bring your own API keys directly client-to-provider:
 
 | Engine | Coverage / Strengths | Authentication |
 | :--- | :--- | :--- |
-| **DoubleTake Cloud (Hybrid)** | Instant commercial MT + on-demand AI Refine (`R`) for slogans & long sentences (zero-retention proxy) | **Free Daily Tier (10/day)** or **1-Year Pass License Key** |
+| **DoubleTake Cloud (Hybrid)** | Instant commercial MT (`1x`) + free token-bound AI Refine (`R`) + Smart LLM mode (`0.2x`, up to `5x` mileage); region-locked `cn` (Youdao + Qwen) and `global` (Google Cloud + Gemini) zero-retention proxy | **5,000-Char Welcome Trial** or **Prepaid Character Packs** (CN WeChat/Alipay QR · Global MS Store IAP) |
 | **Custom LLM (OpenAI-Compat)** | Direct BYOK to OpenAI, Alibaba Qwen, DeepSeek, Gemini compat, OpenRouter, or local Ollama | Base URL + Model + Optional API Key |
 | **DeepL API** | Nuanced European & Japanese phrasing | DeepL API Key (Free & Pro tier) |
 | **Baidu Fanyi (百度翻译)** | Chinese commercial translation API | App ID + Secret Key |
@@ -63,7 +63,7 @@ Use the zero-config **DoubleTake Hybrid Cloud** (official commercial APIs with a
 | **Yandex Translate** | Russian & CIS languages | API Key |
 | **Youdao Translate (网易有道)** | Technical & academic lexicon | App Key + App Secret |
 
-> **Note:** DoubleTake is open-core: the desktop client is MIT-licensed and supports direct BYOK with your own API keys, while Official DoubleTake Cloud connects to our zero-retention commercial Hybrid Engine (free daily tier or 1-Year Pass).
+> **Note:** DoubleTake is open-core: the desktop client is MIT-licensed and supports direct BYOK with your own API keys, while Official DoubleTake Cloud connects to our zero-retention commercial Hybrid Engine (one-time `5,000`-character Welcome Trial + non-expiring Prepaid Character Packs). See [PRIVACY.md](PRIVACY.md) and [TERMS.md](TERMS.md).
 
 ### 3. 🔐 Hardware-Encrypted Credential Vault
 All user API keys and secrets are encrypted directly into the native Windows `PasswordVault` (Windows Credential Manager). Credentials never touch plain text config files or external servers.
@@ -119,7 +119,7 @@ All user API keys and secrets are encrypted directly into the native Windows `Pa
 
 ## 🔒 Privacy & Data Ethics
 
-* **Open-Core & Auditable:** BYOK engines call your configured provider directly from your PC. Your API keys and License Key are encrypted inside the native Windows `PasswordVault`.
+* **Open-Core & Auditable:** BYOK engines call your configured provider directly from your PC. Your API keys and Official Cloud Recovery Key (`DT-XXXX-XXXX-XXXX`) are encrypted inside the native Windows `PasswordVault`.
 * **Zero-Retention Hybrid Cloud:** When using DoubleTake Cloud, text is forwarded over HTTPS to official commercial APIs and never logged or persisted on our servers.
 * **Local History:** Your translation history and settings are stored strictly on your local disk at `%USERPROFILE%\.doubletake\`. See [PRIVACY.md](PRIVACY.md) for full details.
 

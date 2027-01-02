@@ -402,7 +402,7 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="Active Primary Engine" FontSize="13" VerticalAlignment="Center" Margin="0,0,16,0" />
                                     <ComboBox Grid.Column="1" x:Name="EngineSelectorCombo" HorizontalAlignment="Stretch" SelectionChanged="EngineSelectorCombo_SelectionChanged">
-                                        <ComboBoxItem Content="DoubleTake Cloud (Hybrid MT + AI · Free Daily Tier / 1-Year Pass)" Tag="DoubleTake" />
+                                        <ComboBoxItem Content="DoubleTake Cloud (Instant MT + Free AI Refine · Prepaid Packs)" Tag="DoubleTake" />
                                         <ComboBoxItem Content="Custom LLM (OpenAI-Compatible BYOK · OpenAI / Qwen / DeepSeek / Ollama)" Tag="CustomLLM" />
                                         <ComboBoxItem Content="DeepL API (Global · High Nuance / EU / JP)" Tag="DeepL" />
                                         <ComboBoxItem Content="Baidu Fanyi / 百度翻译 (China · AppID + Key)" Tag="Baidu" />
@@ -418,17 +418,23 @@
                                         BorderThickness="1" CornerRadius="6" Padding="16">
                                     <StackPanel Spacing="14">
 
-                                        <!-- Panel: DoubleTake Cloud (Official Hybrid Engine) -->
+                                        <!-- Panel: DoubleTake Cloud (Official Hybrid Engine · Prepaid Character Packs) -->
                                         <StackPanel x:Name="DoubleTakeConfigPanel" Visibility="Visible" Spacing="12">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0" Text="DoubleTake Hybrid Cloud (Zero-Retention)" FontWeight="SemiBold" FontSize="13" Foreground="#38BDF8" />
-                                                <TextBlock Grid.Column="1" x:Name="CloudQuotaStatusText" Text="Free Tier · 10/day" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                                <StackPanel Grid.Column="0" Spacing="2">
+                                                    <TextBlock Text="DoubleTake Cloud (Zero-Retention)" FontWeight="SemiBold" FontSize="13" Foreground="#38BDF8" />
+                                                    <TextBlock x:Name="CloudWalletBalanceText" Text="Welcome Trial · 5,000 chars left" FontSize="12" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                                    <TextBlock x:Name="CloudWalletSubtext" Text="Non-expiring prepaid packs · Clipboard text is never stored or logged." FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                    <Button x:Name="RestorePurchasesButton" Content="Sync / Restore" Click="RestorePurchasesButton_Click" Visibility="Collapsed" />
+                                                    <Button x:Name="TopUpButton" Style="{ThemeResource AccentButtonStyle}" Content="Top Up Characters" Click="TopUpButton_Click" />
+                                                </StackPanel>
                                             </Grid>
-                                            <TextBlock Text="Instant commercial MT + optional AI refinement for slogans and long sentences. Clipboard text is never stored or logged on our servers." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
 
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
@@ -439,32 +445,34 @@
                                                 <StackPanel Grid.Column="0" Spacing="4">
                                                     <TextBlock Text="Translation Mode" FontSize="12" />
                                                     <ComboBox x:Name="CloudModeCombo" HorizontalAlignment="Stretch" SelectionChanged="CloudModeCombo_SelectionChanged">
-                                                        <ComboBoxItem Content="Fast MT + Manual ✨ Refine (Recommended)" Tag="fast" />
-                                                        <ComboBoxItem Content="Hybrid Auto-Refine (MT + AI on 2+ words)" Tag="hybrid" />
-                                                        <ComboBoxItem Content="Direct LLM (High Nuance)" Tag="llm" />
+                                                        <ComboBoxItem Content="Fast MT (1x chars · Instant · Free AI Refine)" Tag="fast" />
+                                                        <ComboBoxItem Content="Hybrid (1x chars · Instant MT + Auto AI Refine)" Tag="hybrid" />
+                                                        <ComboBoxItem Content="Smart LLM (0.2x chars · Up to 5x mileage · Min 20)" Tag="llm" />
                                                     </ComboBox>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Spacing="4">
-                                                    <TextBlock Text="Routing Region" FontSize="12" />
+                                                    <TextBlock Text="Billing &amp; Routing Region" FontSize="12" />
                                                     <ComboBox x:Name="CloudRegionCombo" HorizontalAlignment="Stretch" SelectionChanged="CloudRegionCombo_SelectionChanged">
-                                                        <ComboBoxItem Content="Auto (Server Default)" Tag="auto" />
-                                                        <ComboBoxItem Content="China (Youdao + Qwen)" Tag="cn" />
-                                                        <ComboBoxItem Content="Global (Google Cloud + Gemini)" Tag="global" />
+                                                        <ComboBoxItem Content="China (Youdao + Qwen · WeChat / Alipay)" Tag="cn" />
+                                                        <ComboBoxItem Content="Global (Google Cloud + Gemini · MS Store)" Tag="global" />
                                                     </ComboBox>
+                                                    <TextBlock x:Name="CloudRegionLockNote" Text="Switchable before your first paid pack." FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                                                 </StackPanel>
                                             </Grid>
 
                                             <StackPanel Spacing="4">
-                                                <TextBlock Text="1-Year Pass License Key (Optional · Unlocks 5,000/mo)" FontSize="12" />
+                                                <TextBlock Text="Recovery Key (Backup / Move to Another PC)" FontSize="12" />
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
-                                                    <TextBox Grid.Column="0" x:Name="CloudLicenseKeyInput" PlaceholderText="DT-XXXX-XXXX-XXXX" TextChanged="OnKeyInputChanged" />
-                                                    <Button Grid.Column="1" x:Name="ActivateLicenseButton" Content="Activate Pass" Click="ActivateLicenseButton_Click" Margin="8,0,0,0" />
+                                                    <TextBox Grid.Column="0" x:Name="CloudRecoveryKeyInput" PlaceholderText="DT-XXXX-XXXX-XXXX" TextChanged="OnKeyInputChanged" />
+                                                    <Button Grid.Column="1" x:Name="CopyRecoveryKeySettingsButton" Content="Copy" Click="CopyRecoveryKeySettingsButton_Click" Margin="8,0,0,0" />
+                                                    <Button Grid.Column="2" x:Name="AttachRecoveryKeyButton" Content="Attach Key" Click="AttachRecoveryKeyButton_Click" Margin="8,0,0,0" />
                                                 </Grid>
-                                                <TextBlock x:Name="LicenseActivationStatusText" Text="No sign-up needed. Free daily tier works out of the box." FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                                <TextBlock x:Name="RecoveryKeyStatusText" Text="No sign-up needed. 5,000-character Welcome Trial works out of the box." FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                                             </StackPanel>
 
                                             <StackPanel Spacing="4">

@@ -24,6 +24,8 @@ namespace QuickTranslator
         private string _lastSourceText = string.Empty;
         private string _literalDraft = string.Empty;
         private string _refinedText = string.Empty;
+        private string _activeRefineToken = string.Empty;
+        private int _refineUsesRemaining = 0;
         private bool _showingRefined = false;
         private bool _isTranslating = false;
         private bool _isRefining = false;
@@ -32,6 +34,7 @@ namespace QuickTranslator
         private DateTime _lastShownTime = DateTime.MinValue;
 
         public event Action<string, string, string> OnOpenInWorkspaceRequested;
+        public event Action OnOpenTopUpRequested;
 
         // ── Win32 Interop ──────────────────────────────────────────────────
         [DllImport("user32.dll")]
@@ -368,7 +371,10 @@ namespace QuickTranslator
             _isRefining = false;
             _literalDraft = string.Empty;
             _refinedText = string.Empty;
+            _activeRefineToken = string.Empty;
+            _refineUsesRemaining = 0;
             _showingRefined = false;
+            LowBalanceBar.Visibility = Visibility.Collapsed;
             RefineButton.Visibility = Visibility.Collapsed;
             LoadingRing.IsActive = true;
             LoadingRing.Visibility = Visibility.Visible;
@@ -392,13 +398,36 @@ namespace QuickTranslator
 
                 if (!res.Success)
                 {
-                    TranslatedTextBlock.Text = $"Error: {res.ErrorMessage ?? "Translation failed."}";
+                    if (res.ErrorCode == "INSUFFICIENT_BALANCE")
+                    {
+                        TranslatedTextBlock.Text = "Your Official Cloud balance is empty. Top up a pack or switch to a BYOK engine.";
+                        LowBalanceText.Text = "Balance empty · Official Cloud";
+                        QuickTopUpLink.Content = "Top Up Pack";
+                        LowBalanceBar.Visibility = Visibility.Visible;
+                    }
+                    else
+                    {
+                        TranslatedTextBlock.Text = $"Error: {res.ErrorMessage ?? "Translation failed."}";
+                    }
                     TranslateStatusText.Text = $"{engine} · Error";
                     StatusDot.Fill = new SolidColorBrush(Color.FromArgb(0xFF, 0xEF, 0x44, 0x44));
                     return;
                 }
 
                 TranslatedTextBlock.Text = res.TranslatedText ?? "No translation available.";
+                _activeRefineToken = res.Wallet?.RefineToken ?? string.Empty;
+                _refineUsesRemaining = res.Wallet?.RefineUsesRemaining ?? 0;
+
+                if (engine == "DoubleTake" && res.Wallet != null && res.Wallet.IsLowBalance)
+                {
+                    LowBalanceText.Text = "Low balance";
+                    QuickTopUpLink.Content = "Top Up";
+                    LowBalanceBar.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    LowBalanceBar.Visibility = Visibility.Collapsed;
+                }
 
                 if (res.Refined)
                 {
@@ -608,6 +637,12 @@ namespace QuickTranslator
 
         private void CloseButton_Click(object sender, RoutedEventArgs e) => HidePopup();
 
+        private void QuickTopUpLink_Click(object sender, RoutedEventArgs e)
+        {
+            HidePopup();
+            OnOpenTopUpRequested?.Invoke();
+        }
+
         private void UpdateRefineButtonVisuals(string engine)
         {
             bool hasBoth = !string.IsNullOrWhiteSpace(_literalDraft) && !string.IsNullOrWhiteSpace(_refinedText);
@@ -620,12 +655,21 @@ namespace QuickTranslator
                 return;
             }
 
-            // Show "Refine" action when we have an unrefined draft (Cloud or any MT engine can refine via DoubleTake Cloud / CustomLLM)
-            bool canRefine = !string.IsNullOrWhiteSpace(_literalDraft) && !_showingRefined;
-            RefineButton.Visibility = canRefine ? Visibility.Visible : Visibility.Collapsed;
+            bool isCustomLlm = engine.Equals("CustomLLM", StringComparison.OrdinalIgnoreCase);
+            bool hasCloudToken = !string.IsNullOrWhiteSpace(_activeRefineToken) && _refineUsesRemaining > 0;
+            bool canRefine = !string.IsNullOrWhiteSpace(_literalDraft) && !_showingRefined && (isCustomLlm || hasCloudToken);
+
+            RefineButton.Visibility = !string.IsNullOrWhiteSpace(_literalDraft) && !_showingRefined && (isCustomLlm || engine == "DoubleTake")
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             RefineButton.IsEnabled = canRefine;
             RefineIcon.Glyph = "\uE734";
             RefineButtonText.Text = "Refine";
+            ToolTipService.SetToolTip(
+                RefineButton,
+                canRefine
+                    ? "Free AI Refine (Hotkey: R)"
+                    : "2 free refines used or window expired — re-translate to refresh");
         }
 
         private async void RefineButton_Click(object sender, RoutedEventArgs e)
@@ -661,11 +705,13 @@ namespace QuickTranslator
                 string style = (_lastSourceText.Length <= 80 && !_lastSourceText.Contains('\n')) ? "slogan" : "natural";
                 var ct = _cts?.Token ?? CancellationToken.None;
 
-                var res = await _translator.RefineAsync(_lastSourceText, _literalDraft, targetLang, "auto", engine, style, ct);
+                var res = await _translator.RefineAsync(_lastSourceText, _literalDraft, targetLang, "auto", engine, style, _activeRefineToken, ct);
                 if (ct.IsCancellationRequested || !_isVisible) return;
 
                 if (res.Success && !string.IsNullOrWhiteSpace(res.TranslatedText))
                 {
+                    if (res.Wallet?.RefineUsesRemaining != null)
+                        _refineUsesRemaining = res.Wallet.RefineUsesRemaining.Value;
                     _refinedText = res.TranslatedText;
                     _showingRefined = true;
                     TranslatedTextBlock.Text = _refinedText;
@@ -674,6 +720,8 @@ namespace QuickTranslator
                 }
                 else
                 {
+                    if (res.ErrorCode == "INVALID_REFINE_TOKEN")
+                        _refineUsesRemaining = 0;
                     TranslateStatusText.Text = $"Refine failed: {res.ErrorMessage}";
                     StatusDot.Fill = new SolidColorBrush(Color.FromArgb(0xFF, 0xF5, 0x9E, 0x0B));
                 }

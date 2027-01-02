@@ -1,0 +1,38 @@
+# DoubleTake Desktop Client — AI Fast Router (llms.txt)
+# One-hop index to the Git-native Spec & Knowledge Vault.
+
+## Entry & Governance
+- docs/README.md :: Human documentation hub, question router, and 7-stage lifecycle status table.
+- docs/DECISIONS.md :: Cross-repo product, monetization (Prepaid Character Packs), packaging, and compliance decisions.
+
+## Stage 0 — Product & Strategy
+- docs/product/charter.md :: Approved desktop client charter, non-technical & BYOK personas, Wave 0/1/2+ map, dual MSIX/.exe packaging, non-goals, and exit criteria.
+
+## Stage 1 — Living Requirements
+- docs/requirements/README.md :: Approved Living Requirements master hub, status legend, domain spec index, and Wave 1 release gate.
+- docs/requirements/01-core-translation-and-ux.md :: Global hotkey popup, AI Refine UX, Workspace, local History, Gaming/App Exclusions, and 6 direct BYOK engines (`REQ-UX-*`, `REQ-BYOK-*`).
+- docs/requirements/02-cloud-wallet-and-packaging.md :: Official Cloud wallet UX, region detection, CN WeChat/Alipay QR checkout, Global MS Store IAP, legacy 1-Year Pass UI removal, and dual MSIX/.exe packaging (`REQ-CLD-*`, `REQ-PKG-*`).
+- docs/requirements/03-non-functional-and-ac.md :: Client UX, security, reliability, performance NFRs (`NFR-*`) and master acceptance criteria matrix (`AC-*`).
+- docs/requirements/domain-glossary.md :: Canonical desktop terms, shortcuts, engine catalog, and localization rules.
+
+## Stage 2 — Architecture & Decisions
+- docs/architecture/module-atlas.md :: As-built source-to-surface ownership matrix mapping C#/XAML views, services, local storage, and module cards.
+- docs/architecture/rfc-001-cloud-wallet-billing-and-msix.md :: Implemented WinUI 3 wallet & checkout service layering, OS region detection, Refine token lifecycle, crash-safe Store recovery, dual MSIX/.exe build config, and settings migration.
+- docs/decisions/ADR-001-dual-msix-and-unpackaged-packaging.md :: Accepted decision to target both MSIX (`runFullTrust`) for Microsoft Store and unpackaged `.exe` from one WinUI 3 project.
+- docs/decisions/ADR-002-os-region-detection-and-prepurchase-lock.md :: Accepted decision to detect default region via Windows `HomeGeographicRegion` (not IP alone) and lock region after first paid purchase.
+
+## Stage 3 — Experience & Design
+- docs/design/cloud-wallet-and-checkout-ux.md :: Approved Fluent 2 screen inventory, CN QR & Global MS Store IAP dialogs, edge states, layout/contrast rules, and canonical UI copy.
+
+## Stage 4 — As-Built Module Cards & Flows
+- docs/modules/core-translation-and-byok.md :: 6-block card for QuickPopup, double-tap `Ctrl`, token-bound Refine, Workspace, History, Exclusions, and 6 direct BYOK engines.
+- docs/modules/cloud-wallet-and-checkout.md :: 6-block card for `CloudWalletService`, OS region lock, `TopUpDialog` CN QR & Global MS Store IAP, startup restore, and Recovery Keys.
+- docs/flows/popup-to-topup-journey.md :: End-to-end journey from Welcome Trial lookup through low-balance handoff to CN/Global top-up and Recovery Key restore.
+
+## Stage 5 & 6 — QA & Operations
+- docs/testing/traceability-matrix.md :: Requirements-to-test traceability matrix tracking live baseline and Windows/MS Store QA gates (`AC-01..13`).
+- docs/operations/packaging-and-store-release.md :: Dual MSIX/`.exe` publish commands, Partner Center consumable setup, `runFullTrust` review note, and release checklist.
+
+## Reference & Collateral
+- docs/MVP_SCOPE.md :: Historical v1.0 QuickTranslator MVP screen and feature scope.
+- docs/PROMO_VIDEO_CONCEPT.md :: Promotional video concept and production notes.
